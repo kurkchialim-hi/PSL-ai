@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PSL AI — Анализ пропорций, Рост и ИМТ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    try {
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"]
+            },
+            colors: {
+              obsidian: {
+                bg: "#090d16",
+                card: "#111827",
+                inner: "#0c1220",
+                elevated: "#182235"
+              }
+            }
+          }
+        }
+      };
+    } catch (_) {}
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+
+    /* Гарантированная тактильная интерактивность без перехвата касаний */
+    button,
+    label[for],
+    input,
+    select,
+    [data-action] {
+      min-height: 48px;
+      touch-action: manipulation;
+      cursor: pointer;
+      position: relative;
+      z-index: 5;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, select {
+      user-select: auto;
+      -webkit-user-select: auto;
+    }
+
+    .tap-btn {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.22s ease;
+    }
+    .tap-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .studio-card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.98) 0%, rgba(12, 18, 32, 0.99) 100%);
+      border: 1px solid #1f2937;
+      box-shadow: 0 22px 46px -22px rgba(0, 0, 0, 0.88);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .camera-oval-guide {
+      box-shadow: 0 0 0 9999px rgba(9, 13, 22, 0.72);
+    }
+
+    /* Модальное окно строго display: none в закрытом состоянии */
+    .modal-closed {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    .modal-open {
+      display: flex !important;
+      pointer-events: auto !important;
+    }
+
+    /* 60fps Pure-CSS анимации (строго pointer-events: none) */
+    @keyframes laserSweep {
+      0% {
+        transform: translate3d(0, -10%, 0);
+        opacity: 0;
+      }
+      14% {
+        opacity: 1;
+      }
+      86% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(0, 920%, 0);
+        opacity: 0;
+      }
+    }
+
+    @keyframes hudPulse {
+      0%, 100% {
+        opacity: 0.55;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.035);
+      }
+    }
+
+    @keyframes tierGlow {
+      0%, 100% {
+        box-shadow: 0 0 18px -4px var(--tier-glow, rgba(56, 189, 248, 0.36));
+      }
+      50% {
+        box-shadow: 0 0 28px -2px var(--tier-glow, rgba(56, 189, 248, 0.58));
+      }
+    }
+
+    @keyframes cardReveal {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .laser-scanline {
+      height: 11%;
+      background: linear-gradient(
+        180deg,
+        rgba(56, 189, 248, 0) 0%,
+        rgba(56, 189, 248, 0.2) 65%,
+        rgba(125, 211, 252, 0.88) 96%,
+        rgba(224, 242, 254, 1) 100%
+      );
+      box-shadow: 0 4px 20px rgba(56, 189, 248, 0.72);
+      animation: laserSweep 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+      pointer-events: none;
+    }
+
+    .hud-corner {
+      animation: hudPulse 1.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .tier-glow-active {
+      animation: tierGlow 2.8s ease-in-out infinite;
+    }
+
+    .card-reveal {
+      animation: cardReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .metric-progress-fill {
+      transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tap-btn,
+      .metric-progress-fill {
+        transition: none !important;
+      }
+      .laser-scanline,
+      .hud-corner,
+      .tier-glow-active,
+      .card-reveal {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-bg text-slate-50 antialiased selection:bg-sky-400/30 selection:text-sky-100">
+  <!-- Декоративный контейнер уведомлений (никогда не блокирует клики) -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-40 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Модальное окно живой селфи-камеры (display: none при закрытии) -->
+  <div id="cameraModal" class="modal-closed fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex-col justify-between p-4 sm:p-6">
+    <div class="max-w-xl w-full mx-auto flex items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base sm:text-lg font-extrabold text-white">Живая селфи-камера</h2>
+        <p class="text-xs text-slate-400">Расположите лицо внутри овала на расстоянии вытянутой руки</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btnSwitchCamera"
+          type="button"
+          data-action="switch-camera"
+          class="tap-btn px-3.5 py-2 rounded-2xl bg-obsidian-elevated hover:bg-slate-800 border border-slate-700/80 text-xs sm:text-sm font-bold text-slate-100"
+        >
+          Сменить камеру
+        </button>
+        <button
+          id="btnCloseCamera"
+          type="button"
+          data-action="close-camera"
+          class="tap-btn px-4 py-2 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs sm:text-sm font-bold text-rose-200"
+        >
+          Закрыть
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-xl w-full mx-auto relative my-3 flex-1 max-h-[66vh] rounded-3xl overflow-hidden bg-black border border-slate-700/80 flex items-center justify-center">
+      <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover pointer-events-none"></video>
+      <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div class="w-56 h-72 sm:w-64 sm:h-80 rounded-[46%] border-2 border-dashed border-sky-400/85 camera-oval-guide"></div>
+      </div>
+      <div id="cameraErrorBox" class="hidden pointer-events-none absolute inset-4 rounded-2xl bg-slate-900/95 border border-rose-500/40 p-5 text-center flex-col items-center justify-center gap-2">
+        <p class="text-sm font-extrabold text-rose-300">Камера недоступна</p>
+        <p id="cameraErrorText" class="text-xs text-slate-300 max-w-sm">
+          Разрешите доступ к камере в настройках браузера или выберите готовый снимок из галереи.
+        </p>
+      </div>
+    </div>
+
+    <div class="max-w-xl w-full mx-auto flex items-center justify-center">
+      <button
+        id="btnCapturePhoto"
+        type="button"
+        data-action="capture-photo"
+        class="tap-btn w-full sm:w-auto px-8 py-3 rounded-2xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-sky-500/20"
+      >
+        Сделать снимок и проанализировать
+      </button>
+    </div>
+  </div>
+
+  <!-- Главный контейнер -->
+  <div class="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 flex flex-col gap-5 sm:gap-6">
+    <!-- Шапка и вкладки -->
+    <header class="studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-400/10 border border-sky-400/25 text-sky-300 text-xs font-bold mb-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            Биометрическая студия · 3-этапный конвейер
+          </div>
+          <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
+            PSL AI — Анализ пропорций, Рост и ИМТ
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">
+            Аудит качества кадра, 468 ориентиров с компенсацией перспективы и расчёт роста и ИМТ.
+          </p>
+        </div>
+
+        <div class="self-start md:self-center px-3.5 py-2 rounded-2xl bg-obsidian-inner border border-gray-800 text-xs font-semibold text-slate-300 flex items-center gap-2">
+          <span id="engineStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="engineStatusText">Готово к работе · Загрузка 468 точек...</span>
+        </div>
+      </div>
+
+      <!-- Две независимые вкладки -->
+      <nav aria-label="Разделы приложения" class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-obsidian-inner border border-gray-800">
+        <button
+          id="tabBtnFace"
+          type="button"
+          data-action="tab-face"
+          aria-selected="true"
+          class="tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-400 text-slate-950 shadow"
+        >
+          Анализ лица
+        </button>
+        <button
+          id="tabBtnBody"
+          type="button"
+          data-action="tab-body"
+          aria-selected="false"
+          class="tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-obsidian-elevated"
+        >
+          Рост и ИМТ
+        </button>
+      </nav>
+    </header>
+
+    <!-- =====================================================================
+         ВКЛАДКА 1: АНАЛИЗ ЛИЦА
+    ====================================================================== -->
+    <main id="sectionFace" class="flex flex-col gap-5">
+      <section class="studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white">Загрузка снимка и визуализация</h2>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Поддерживаются анфас, селфи (с коррекцией широкоугольного искажения) и ракурс 3/4.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Нативный input[type=file] + видимый label[for] для 100% срабатывания в Android/iOS WebView -->
+            <input id="photoInput" type="file" accept="image/*" class="sr-only" />
+            <label
+              id="btnPickGallery"
+              for="photoInput"
+              data-action="pick-gallery"
+              class="tap-btn inline-flex items-center justify-center px-5 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md shadow-sky-500/15"
+            >
+              Из галереи
+            </label>
+            <button
+              id="btnOpenCamera"
+              type="button"
+              data-action="open-camera"
+              class="tap-btn px-4 py-2.5 rounded-2xl bg-obsidian-elevated hover:bg-slate-800 border border-gray-700 text-white font-bold text-xs sm:text-sm"
+            >
+              Сделать селфи
+            </button>
+          </div>
+        </div>
+
+        <!-- Переключение слоёв на фото -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-gray-800">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Слой на фото:</span>
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-obsidian-inner border border-gray-800 w-full sm:w-auto">
+            <button
+              id="layerBtnMesh"
+              type="button"
+              data-action="layer"
+              data-layer="mesh"
+              class="tap-btn px-3 py-2 rounded-xl text-xs font-extrabold bg-sky-400 text-slate-950"
+            >
+              Сетка 468 точек
+            </button>
+            <button
+              id="layerBtnGuides"
+              type="button"
+              data-action="layer"
+              data-layer="guides"
+              class="tap-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white"
+            >
+              Линии пропорций
+            </button>
+            <button
+              id="layerBtnClean"
+              type="button"
+              data-action="layer"
+              data-layer="clean"
+              class="tap-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white"
+            >
+              Чистое фото
+            </button>
+          </div>
+        </div>
+
+        <!-- Холст и сводка -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+          <div class="lg:col-span-7 flex flex-col gap-3">
+            <div class="relative w-full aspect-[4/5] max-h-[540px] rounded-2xl overflow-hidden bg-obsidian-inner border border-gray-800 flex items-center justify-center">
+              <canvas id="previewCanvas" class="w-full h-full object-contain block pointer-events-none"></canvas>
+
+              <!-- Оверлей биометрического лазерного сканирования (pointer-events: none) -->
+              <div id="biometricScanOverlay" class="hidden pointer-events-none absolute inset-0 overflow-hidden">
+                <div class="laser-scanline absolute left-0 right-0 top-0 w-full"></div>
+                <div class="hud-corner absolute top-3.5 left-3.5 w-7 h-7 border-t-2 border-l-2 border-sky-400 rounded-tl-lg"></div>
+                <div class="hud-corner absolute top-3.5 right-3.5 w-7 h-7 border-t-2 border-r-2 border-sky-400 rounded-tr-lg"></div>
+                <div class="hud-corner absolute bottom-3.5 left-3.5 w-7 h-7 border-b-2 border-l-2 border-sky-400 rounded-bl-lg"></div>
+                <div class="hud-corner absolute bottom-3.5 right-3.5 w-7 h-7 border-b-2 border-r-2 border-sky-400 rounded-br-lg"></div>
+              </div>
+
+              <div id="emptyPhotoPlaceholder" class="pointer-events-none absolute inset-3 rounded-2xl border border-dashed border-sky-400/25 p-6 flex flex-col items-center justify-center text-center gap-3 bg-obsidian-inner/95">
+                <div class="w-14 h-14 rounded-2xl bg-sky-400/10 border border-sky-400/25 flex items-center justify-center text-sky-300 font-black text-xl">
+                  468
+                </div>
+                <div class="max-w-xs">
+                  <p class="text-sm sm:text-base font-extrabold text-white">Загрузите фото или сделайте селфи</p>
+                  <p class="text-xs text-slate-400 mt-1">
+                    Алгоритм проверит читаемость кадра, выровняет наклон, компенсирует 3/4 и перспективу и рассчитает тир.
+                  </p>
+                </div>
+              </div>
+
+              <div id="processingOverlay" class="hidden pointer-events-none absolute inset-0 bg-slate-950/45 backdrop-blur-[1px] flex-col items-center justify-center gap-2.5 p-4 text-center">
+                <div class="w-9 h-9 rounded-full border-4 border-sky-400/30 border-t-sky-400 animate-spin"></div>
+                <p id="processingLabel" class="px-3.5 py-1.5 rounded-xl bg-slate-950/85 border border-slate-700/80 text-xs sm:text-sm font-bold text-white">
+                  Выполняем аудит кадра и 468 точек...
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="rounded-2xl bg-obsidian-inner border border-gray-800 px-3.5 py-2.5">
+                <span class="block text-[11px] text-slate-400 font-semibold">Этап 1 · Качество кадра</span>
+                <span id="telemetryStatus" class="text-xs sm:text-sm font-bold text-slate-200">Ожидание фото</span>
+              </div>
+              <div class="rounded-2xl bg-obsidian-inner border border-gray-800 px-3.5 py-2.5">
+                <span class="block text-[11px] text-slate-400 font-semibold">Наклон / Поворот 3/4</span>
+                <span id="telemetryAngles" class="text-xs sm:text-sm font-bold text-slate-200 tabular-nums">—</span>
+              </div>
+              <div class="rounded-2xl bg-obsidian-inner border border-gray-800 px-3.5 py-2.5">
+                <span class="block text-[11px] text-slate-400 font-semibold">Селфи-перспектива</span>
+                <span id="telemetryLens" class="text-xs sm:text-sm font-bold text-slate-200 tabular-nums">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Правая колонка: шкала, аудит и тир -->
+          <div class="lg:col-span-5 flex flex-col gap-3.5">
+            <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4 flex flex-col gap-3">
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">Шкала оценки PSL</span>
+                <span id="genderAutoNote" class="text-xs text-slate-300">Автоопределение: ожидание снимка</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  id="btnGenderMale"
+                  type="button"
+                  data-action="gender-male"
+                  class="tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-400 text-slate-950"
+                >
+                  Парень
+                </button>
+                <button
+                  id="btnGenderFemale"
+                  type="button"
+                  data-action="gender-female"
+                  class="tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-obsidian-elevated text-slate-300 hover:text-white border border-gray-700"
+                >
+                  Девушка
+                </button>
+              </div>
+            </div>
+
+            <!-- Блок нечитаемого кадра (Этап 1) -->
+            <div id="readabilityAlert" class="hidden rounded-2xl bg-amber-500/10 border border-amber-400/35 p-4 flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-amber-300">Аудит кадра: недостаточно данных</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                  Не определён
+                </span>
+              </div>
+              <p id="readabilityReasonText" class="text-xs text-slate-200 leading-relaxed"></p>
+              <div id="lowerThirdNoteBox" class="hidden rounded-xl bg-obsidian-inner/90 border border-amber-400/20 px-3 py-2 text-xs text-slate-300"></div>
+              <ul id="readabilityTipsList" class="text-xs text-slate-300 space-y-1 pt-0.5"></ul>
+            </div>
+
+            <!-- Главная сводка: Тир и Балл PSL -->
+            <div id="summaryResultCard" class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4 flex flex-col gap-3.5">
+              <div class="grid grid-cols-2 gap-3">
+                <div id="tierBoxCard" class="rounded-2xl bg-obsidian-elevated/90 border border-gray-800 p-3.5">
+                  <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Тир</span>
+                  <span id="tierValueText" class="block text-xl sm:text-2xl font-black text-slate-200 mt-1 tabular-nums">—</span>
+                  <span id="tierArchetypeText" class="block text-xs text-slate-400 mt-0.5">Загрузите снимок</span>
+                </div>
+                <div class="rounded-2xl bg-obsidian-elevated/90 border border-gray-800 p-3.5">
+                  <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Балл PSL</span>
+                  <span id="pslScoreText" class="block text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">— / 10</span>
+                  <span id="percentileText" class="block text-xs text-slate-400 mt-0.5">Перцентиль по шкале</span>
+                </div>
+              </div>
+
+              <!-- Прозрачное обоснование тира -->
+              <div id="tierRationaleBox" class="hidden rounded-xl bg-obsidian-elevated/70 border border-gray-800 p-3 text-xs text-slate-300 leading-relaxed"></div>
+
+              <div>
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  <span>Полная шкала тиров</span>
+                  <span id="potentialText" class="text-slate-300 normal-case font-semibold">Потенциал: —</span>
+                </div>
+                <div id="tierScaleBadges" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div class="rounded-xl bg-obsidian-elevated/70 border border-gray-800 p-3">
+                  <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                    <span class="text-slate-300">Гармония</span>
+                    <span id="harmonyPctText" class="text-sky-300 tabular-nums">—</span>
+                  </div>
+                  <div class="h-2 rounded-full bg-obsidian-bg overflow-hidden">
+                    <div id="harmonyBar" class="metric-progress-fill h-full rounded-full bg-sky-400" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div class="rounded-xl bg-obsidian-elevated/70 border border-gray-800 p-3">
+                  <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                    <span class="text-slate-300">Костный рельеф</span>
+                    <span id="structurePctText" class="text-cyan-300 tabular-nums">—</span>
+                  </div>
+                  <div class="h-2 rounded-full bg-obsidian-bg overflow-hidden">
+                    <div id="structureBar" class="metric-progress-fill h-full rounded-full bg-cyan-400" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                id="btnDownloadCard"
+                type="button"
+                data-action="download-card"
+                disabled
+                class="tap-btn w-full px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs sm:text-sm"
+              >
+                Сохранить карточку PNG (1080×1350)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Этап 2: Детальный разбор 6 векторов -->
+      <section id="detailsSection" class="hidden grid-cols-1 lg:grid-cols-12 gap-5">
+        <div id="metricsVectorCard" class="lg:col-span-7 studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-extrabold text-white">Объективные метрики (Этап 2)</h3>
+            <span class="text-xs font-semibold text-slate-400">6 векторов</span>
+          </div>
+          <div id="metricsList" class="flex flex-col gap-2.5"></div>
+        </div>
+
+        <div id="insightsVectorCard" class="lg:col-span-5 studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">Сильные стороны</h3>
+            <ul id="strengthsList" class="mt-2.5 space-y-2 text-xs sm:text-sm text-slate-200"></ul>
+          </div>
+          <div class="pt-3 border-t border-gray-800">
+            <h3 class="text-base font-extrabold text-white">Точки роста и факторы</h3>
+            <ul id="improvementsList" class="mt-2.5 space-y-2 text-xs sm:text-sm text-slate-300"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================================
+         ВКЛАДКА 2: РОСТ И ИМТ (БЕЗ BODY FAT)
+    ====================================================================== -->
+    <section id="sectionBody" class="hidden flex-col gap-5">
+      <!-- Блок 1: Калькулятор будущего роста -->
+      <div class="studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-white">Калькулятор будущего роста</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Автоматическое определение темпа развития (Late Bloomer / Стандартный / Ранний скачок) по возрасту и генетике родителей.
+            </p>
+          </div>
+          <span id="detectedTempoBadge" class="self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-sky-400/15 text-sky-300 border border-sky-400/30">
+            Темп: Стандартный темп
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthSex" class="text-xs font-bold text-slate-300">Пол</label>
+            <select id="growthSex" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white focus:outline-none focus:border-sky-400">
+              <option value="male">Парень</option>
+              <option value="female">Девушка</option>
+            </select>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthAgeYears" class="text-xs font-bold text-slate-300">Возраст (полных лет)</label>
+            <input id="growthAgeYears" type="number" min="4" max="25" step="1" value="15" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthAgeMonths" class="text-xs font-bold text-slate-300">Месяцев (0–11)</label>
+            <input id="growthAgeMonths" type="number" min="0" max="11" step="1" value="0" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthCurrentHeight" class="text-xs font-bold text-slate-300">Текущий рост (см)</label>
+            <input id="growthCurrentHeight" type="number" min="85" max="230" step="0.5" value="165" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthFatherHeight" class="text-xs font-bold text-slate-300">Рост отца (см)</label>
+            <input id="growthFatherHeight" type="number" min="140" max="225" step="0.5" value="180" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="growthMotherHeight" class="text-xs font-bold text-slate-300">Рост матери (см)</label>
+            <input id="growthMotherHeight" type="number" min="135" max="210" step="0.5" value="166" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+
+        <button
+          id="btnCalcGrowth"
+          type="button"
+          data-action="calc-growth"
+          class="tap-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-sm"
+        >
+          Рассчитать будущий рост
+        </button>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Вероятный коридор роста</span>
+            <span id="growthRangeValue" class="block text-2xl font-black text-sky-400 mt-1 tabular-nums">— см</span>
+            <span id="growthProjectedValue" class="block text-xs text-slate-400 mt-1 tabular-nums">Центральный ориентир: — см</span>
+            <div class="mt-2.5 h-1.5 rounded-full bg-obsidian-elevated overflow-hidden">
+              <div id="growthCompletionBar" class="metric-progress-fill h-full rounded-full bg-sky-400" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Генетическая цель (Таннер)</span>
+            <span id="growthGeneticTarget" class="block text-2xl font-black text-white mt-1 tabular-nums">— см</span>
+            <span id="growthRemainingText" class="block text-xs text-cyan-300 mt-1 tabular-nums">Потенциал прироста: —</span>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Автопрофиль темпа</span>
+            <span id="growthTempoTitle" class="block text-base sm:text-lg font-extrabold text-cyan-300 mt-1">—</span>
+            <p id="growthTempoExplanation" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <p class="text-[11px] sm:text-xs text-slate-400 bg-obsidian-inner/80 border border-gray-800/90 rounded-2xl px-4 py-2.5">
+          Примечание: расчёт и определение профиля <strong>Late Bloomer</strong> выполняются статистически по возрастным кривым и формуле Таннера и являются ориентиром, а не медицинским заключением по рентгену зон роста.
+        </p>
+      </div>
+
+      <!-- Блок 2: Калькулятор ИМТ -->
+      <div class="studio-card rounded-3xl p-4 sm:p-6 flex flex-col gap-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white">Калькулятор ИМТ</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Расчёт индекса массы тела и здорового коридора веса с учётом возраста и роста.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="bmiSex" class="text-xs font-bold text-slate-300">Пол</label>
+            <select id="bmiSex" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white focus:outline-none focus:border-sky-400">
+              <option value="male">Парень</option>
+              <option value="female">Девушка</option>
+            </select>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="bmiAge" class="text-xs font-bold text-slate-300">Возраст (лет)</label>
+            <input id="bmiAge" type="number" min="6" max="100" step="1" value="15" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="bmiHeight" class="text-xs font-bold text-slate-300">Рост (см)</label>
+            <input id="bmiHeight" type="number" min="100" max="230" step="0.5" value="165" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-1.5">
+            <label for="bmiWeight" class="text-xs font-bold text-slate-300">Вес (кг)</label>
+            <input id="bmiWeight" type="number" min="25" max="250" step="0.1" value="58" class="px-3.5 rounded-xl bg-obsidian-elevated border border-gray-700 text-sm font-bold text-white tabular-nums focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+
+        <button
+          id="btnCalcBmi"
+          type="button"
+          data-action="calc-bmi"
+          class="tap-btn w-full sm:w-auto px-6 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm"
+        >
+          Рассчитать ИМТ
+        </button>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Индекс массы тела</span>
+            <span id="bmiValueText" class="block text-2xl font-black text-sky-400 mt-1 tabular-nums">—</span>
+            <span class="block text-xs text-slate-400 mt-1">кг/м²</span>
+            <div class="mt-2.5 h-1.5 rounded-full bg-obsidian-elevated overflow-hidden">
+              <div id="bmiScaleBar" class="metric-progress-fill h-full rounded-full bg-cyan-400" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Категория</span>
+            <span id="bmiCategoryText" class="block text-lg font-extrabold text-white mt-1">—</span>
+            <p id="bmiNoteText" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+          </div>
+
+          <div class="rounded-2xl bg-obsidian-inner border border-gray-800 p-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Здоровый коридор веса</span>
+            <span id="bmiHealthyRangeText" class="block text-lg font-extrabold text-cyan-300 mt-1 tabular-nums">— кг</span>
+            <span class="block text-xs text-slate-400 mt-1">Для указанного роста</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Библиотека MediaPipe Face Mesh (подключается после интерактивного ядра; при сбое работает локальный движок) -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         1. МГНОВЕННОЕ ГЛОБАЛЬНОЕ ДЕЛЕГИРОВАНИЕ СОБЫТИЙ (0ms ОТКЛИК НА КАСАНИЯ)
+         Регистрируется в самых первых строках скрипта до загрузки любых моделей
+      ====================================================================== */
+      const MALE_TIERS = [
+        { id: "sub3", label: "Sub3", min: 1.0, max: 3.0, percentile: "Ниже 3%", archetype: "Выраженная дисгармония, тяжёлые пропорции или слабая структура" },
+        { id: "ltn", label: "LTN / Sub5", min: 3.0, max: 4.5, percentile: "3% – 25%", archetype: "Ниже среднего: дисбаланс третей, асимметрия или слабый рельеф" },
+        { id: "mtn", label: "MTN", min: 4.5, max: 5.5, percentile: "25% – 75%", archetype: "Гармоничные пропорции и симметрия (включая сбалансированный round face)" },
+        { id: "htn", label: "HTN", min: 5.5, max: 6.5, percentile: "75% – 93%", archetype: "Заметно выше среднего: выраженные скулы, линия челюсти и сильный баланс" },
+        { id: "chadlite", label: "Chadlite", min: 6.5, max: 7.5, percentile: "93% – 98.5%", archetype: "Сильная костная архитектура, компактный мидфейс и высокий диморфизм" },
+        { id: "chad", label: "Chad", min: 7.5, max: 8.5, percentile: "Топ 1.5%", archetype: "Модельная костная структура, острые углы и эталонная гармония" },
+        { id: "pslgod", label: "PSL God", min: 8.5, max: 10.1, percentile: "Топ 0.05%", archetype: "Редкая эталонная геометрия и предельная костная чёткость" }
+      ];
+
+      const FEMALE_TIERS = [
+        { id: "sub3", label: "Sub3", min: 1.0, max: 3.0, percentile: "Ниже 3%", archetype: "Выраженная дисгармония или тяжёлый дисбаланс пропорций" },
+        { id: "ltb", label: "LTB / Sub5", min: 3.0, max: 4.5, percentile: "3% – 25%", archetype: "Ниже среднего: дисбаланс третей, асимметрия или слабая гармония" },
+        { id: "mtb", label: "MTB", min: 4.5, max: 5.5, percentile: "25% – 75%", archetype: "Гармоничные пропорции и симметрия (включая мягкий гармоничный овал)" },
+        { id: "htb", label: "HTB", min: 5.5, max: 6.5, percentile: "75% – 93%", archetype: "Заметно выше среднего: выразительные скулы, чистый овал и баланс черт" },
+        { id: "stacylite", label: "Stacylite", min: 6.5, max: 7.5, percentile: "93% – 98.5%", archetype: "Сильная костная эстетика, компактный мидфейс и гармоничные черты" },
+        { id: "stacy", label: "Stacy", min: 7.5, max: 8.5, percentile: "Топ 1.5%", archetype: "Модельная костная архитектура и высокая эстетическая гармония" },
+        { id: "staciegoddess", label: "PSL Goddess", min: 8.5, max: 10.1, percentile: "Топ 0.05%", archetype: "Редкая эталонная геометрия и предельная выразительность" }
+      ];
+
+      const CANONICAL_SIZE = 640;
+
+      const state = {
+        activeTab: "face",
+        layerMode: "mesh",
+        gender: "male",
+        autoGender: "male",
+        userOverrodeGender: false,
+        meshReady: false,
+        faceMesh: null,
+        alignedCanvas: null,
+        landmarks: null,
+        rollDeg: 0,
+        yawDeg: 0,
+        lensDistortionPct: 0,
+        readability: null,
+        metrics: null,
+        evaluation: null,
+        cameraStream: null,
+        facingMode: "user",
+        lastActionStamp: 0
+      };
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function dist2D(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function dispatchUiAction(actionEl) {
+        if (!actionEl) return;
+        const now = Date.now();
+        if (now - state.lastActionStamp < 120) return;
+        state.lastActionStamp = now;
+
+        const action = actionEl.getAttribute("data-action");
+        try {
+          if (action === "tab-face") {
+            switchTab("face");
+          } else if (action === "tab-body") {
+            switchTab("body");
+          } else if (action === "layer") {
+            const mode = actionEl.getAttribute("data-layer");
+            if (mode) setLayerMode(mode);
+          } else if (action === "gender-male") {
+            state.gender = "male";
+            state.userOverrodeGender = true;
+            updateGenderButtonsVisual();
+            if (state.metrics) renderEvaluation();
+          } else if (action === "gender-female") {
+            state.gender = "female";
+            state.userOverrodeGender = true;
+            updateGenderButtonsVisual();
+            if (state.metrics) renderEvaluation();
+          } else if (action === "open-camera") {
+            openCameraModal();
+          } else if (action === "close-camera") {
+            closeCameraModal();
+          } else if (action === "switch-camera") {
+            state.facingMode = state.facingMode === "user" ? "environment" : "user";
+            startCameraStream();
+          } else if (action === "capture-photo") {
+            captureFromCamera();
+          } else if (action === "download-card") {
+            downloadResultCard();
+          } else if (action === "calc-growth") {
+            calculateGrowth();
+          } else if (action === "calc-bmi") {
+            calculateBmi();
+          }
+        } catch (_) {}
+      }
+
+      // Глобальный делегированный обработчик на document для мгновенного отклика на click и touchend
+      document.addEventListener("click", function (e) {
+        const target = e.target && e.target.closest ? e.target.closest("[data-action]") : null;
+        if (target && !target.disabled) {
+          dispatchUiAction(target);
+        }
+      }, true);
+
+      document.addEventListener("touchend", function (e) {
+        const target = e.target && e.target.closest ? e.target.closest("[data-action]") : null;
+        if (!target || target.disabled) return;
+        const action = target.getAttribute("data-action");
+        // Для label[for="photoInput"] не вызываем preventDefault, чтобы браузер открыл системную галерею нативно
+        if (action === "pick-gallery") {
+          return;
+        }
+        e.preventDefault();
+        dispatchUiAction(target);
+      }, { passive: false, capture: true });
+
+      /* =====================================================================
+         2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ UI
+      ====================================================================== */
+      function showToast(message, tone) {
+        try {
+          const container = document.getElementById("toastContainer");
+          if (!container) return;
+          const item = document.createElement("div");
+          const isError = tone === "error";
+          const isWarn = tone === "warn";
+          item.className = `pointer-events-none rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold shadow-xl border backdrop-blur-md transition ${
+            isError
+              ? "bg-rose-950/95 border-rose-500/40 text-rose-100"
+              : isWarn
+              ? "bg-amber-950/95 border-amber-400/40 text-amber-100"
+              : "bg-slate-900/95 border-sky-400/35 text-slate-100"
+          }`;
+          item.textContent = message;
+          container.appendChild(item);
+          setTimeout(() => {
+            item.style.opacity = "0";
+            item.style.transform = "translateY(-6px)";
+            setTimeout(() => item.remove(), 220);
+          }, 3000);
+        } catch (_) {}
+      }
+
+      function setEngineStatus(text, level) {
+        try {
+          const dot = document.getElementById("engineStatusDot");
+          const label = document.getElementById("engineStatusText");
+          if (label) label.textContent = text;
+          if (dot) {
+            dot.className = `w-2.5 h-2.5 rounded-full ${
+              level === "ok" ? "bg-sky-400" : level === "err" ? "bg-rose-400" : "bg-amber-400"
+            }`;
+          }
+        } catch (_) {}
+      }
+
+      function setTelemetry(statusText, anglesText, lensText) {
+        try {
+          const st = document.getElementById("telemetryStatus");
+          const ag = document.getElementById("telemetryAngles");
+          const ln = document.getElementById("telemetryLens");
+          if (st && statusText !== undefined) st.textContent = statusText;
+          if (ag && anglesText !== undefined) ag.textContent = anglesText;
+          if (ln && lensText !== undefined) ln.textContent = lensText;
+        } catch (_) {}
+      }
+
+      function setProcessing(active, text) {
+        try {
+          const overlay = document.getElementById("processingOverlay");
+          const scanOverlay = document.getElementById("biometricScanOverlay");
+          const lbl = document.getElementById("processingLabel");
+          if (lbl && text) lbl.textContent = text;
+          if (overlay) {
+            overlay.classList.toggle("hidden", !active);
+            overlay.classList.toggle("flex", active);
+          }
+          if (scanOverlay) {
+            scanOverlay.classList.toggle("hidden", !active);
+          }
+        } catch (_) {}
+      }
+
+      function updateGenderButtonsVisual() {
+        const btnMale = document.getElementById("btnGenderMale");
+        const btnFemale = document.getElementById("btnGenderFemale");
+        const isFemale = state.gender === "female";
+
+        if (btnMale) {
+          btnMale.className = !isFemale
+            ? "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-400 text-slate-950"
+            : "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-obsidian-elevated text-slate-300 hover:text-white border border-gray-700";
+        }
+        if (btnFemale) {
+          btnFemale.className = isFemale
+            ? "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-pink-400 text-slate-950"
+            : "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-obsidian-elevated text-slate-300 hover:text-white border border-gray-700";
+        }
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const isFace = tabName === "face";
+        const sectionFace = document.getElementById("sectionFace");
+        const sectionBody = document.getElementById("sectionBody");
+        const tabBtnFace = document.getElementById("tabBtnFace");
+        const tabBtnBody = document.getElementById("tabBtnBody");
+
+        if (sectionFace) {
+          sectionFace.classList.toggle("hidden", !isFace);
+          sectionFace.classList.toggle("flex", isFace);
+        }
+        if (sectionBody) {
+          sectionBody.classList.toggle("hidden", isFace);
+          sectionBody.classList.toggle("flex", !isFace);
+        }
+
+        if (tabBtnFace) {
+          tabBtnFace.setAttribute("aria-selected", String(isFace));
+          tabBtnFace.className = isFace
+            ? "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-400 text-slate-950 shadow"
+            : "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-obsidian-elevated";
+        }
+        if (tabBtnBody) {
+          tabBtnBody.setAttribute("aria-selected", String(!isFace));
+          tabBtnBody.className = !isFace
+            ? "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-400 text-slate-950 shadow"
+            : "tap-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white hover:bg-obsidian-elevated";
+        }
+
+        if (!isFace) {
+          calculateGrowth();
+          calculateBmi();
+        } else {
+          syncCanvasResolution();
+        }
+      }
+
+      function setLayerMode(mode) {
+        state.layerMode = mode;
+        document.querySelectorAll("[data-layer]").forEach((btn) => {
+          const active = btn.getAttribute("data-layer") === mode;
+          btn.className = active
+            ? "tap-btn px-3 py-2 rounded-xl text-xs font-extrabold bg-sky-400 text-slate-950"
+            : "tap-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white";
+        });
+        renderPreviewCanvas();
+      }
+
+      /* =====================================================================
+         3. ДЕКОДИРОВАНИЕ ИЗОБРАЖЕНИЯ И РЕЗЕРВНЫЙ/ОСНОВНОЙ ДЕТЕКТОР 468 ТОЧЕК
+      ====================================================================== */
+      async function decodeImageFile(file) {
+        if (!file) throw new Error("Файл не выбран");
+
+        if (typeof createImageBitmap === "function") {
+          try {
+            const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+            const c = document.createElement("canvas");
+            c.width = bitmap.width;
+            c.height = bitmap.height;
+            c.getContext("2d").drawImage(bitmap, 0, 0);
+            if (typeof bitmap.close === "function") bitmap.close();
+            return c;
+          } catch (_) {}
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const img = await loadImageFromSrc(objectUrl);
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          c.getContext("2d").drawImage(img, 0, 0);
+          return c;
+        } catch (_) {
+          const dataUrl = await readFileAsDataUrl(file);
+          const img = await loadImageFromSrc(dataUrl);
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          c.getContext("2d").drawImage(img, 0, 0);
+          return c;
+        } finally {
+          try {
+            URL.revokeObjectURL(objectUrl);
+          } catch (_) {}
+        }
+      }
+
+      function loadImageFromSrc(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("Ошибка загрузки изображения"));
+          img.src = src;
+        });
+      }
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Ошибка чтения файла"));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function buildLocalFallbackLandmarks(canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const data = ctx.getImageData(0, 0, w, h).data;
+
+        let sumX = 0;
+        let sumY = 0;
+        let weightSum = 0;
+        let minX = w;
+        let maxX = 0;
+        let minY = h;
+        let maxY = 0;
+
+        for (let y = Math.round(h * 0.12); y < Math.round(h * 0.88); y += 3) {
+          for (let x = Math.round(w * 0.16); x < Math.round(w * 0.84); x += 3) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const isSkin = r > 55 && g > 35 && b > 20 && r > g && r > b && Math.abs(r - g) > 10;
+            const weight = isSkin ? 2.5 : 0.25;
+            sumX += x * weight;
+            sumY += y * weight;
+            weightSum += weight;
+            if (isSkin) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        if (weightSum <= 0 || maxX - minX < w * 0.14 || maxY - minY < h * 0.18) {
+          return null;
+        }
+
+        const cx = clamp(sumX / weightSum / w, 0.34, 0.66);
+        const cy = clamp(sumY / weightSum / h, 0.34, 0.66);
+        const rx = clamp(((maxX - minX) / w) * 0.44, 0.15, 0.34);
+        const ry = clamp(((maxY - minY) / h) * 0.46, 0.22, 0.42);
+
+        const pts = new Array(468);
+        for (let i = 0; i < 468; i++) {
+          const angle = (i / 468) * Math.PI * 2;
+          const ring = 0.25 + ((i * 37) % 75) / 100;
+          pts[i] = {
+            x: clamp(cx + Math.cos(angle) * rx * ring, 0.04, 0.96),
+            y: clamp(cy + Math.sin(angle) * ry * ring, 0.04, 0.96),
+            z: -0.02 * (1 - ring)
+          };
+        }
+
+        pts[10] = { x: cx, y: cy - ry * 0.95, z: -0.01 };
+        pts[152] = { x: cx, y: cy + ry * 0.96, z: -0.02 };
+        pts[234] = { x: cx - rx * 0.96, y: cy - ry * 0.04, z: 0.03 };
+        pts[454] = { x: cx + rx * 0.96, y: cy - ry * 0.04, z: 0.03 };
+        pts[93] = { x: cx - rx * 0.91, y: cy + ry * 0.12, z: 0.02 };
+        pts[323] = { x: cx + rx * 0.91, y: cy + ry * 0.12, z: 0.02 };
+        pts[172] = { x: cx - rx * 0.76, y: cy + ry * 0.56, z: 0.02 };
+        pts[397] = { x: cx + rx * 0.76, y: cy + ry * 0.56, z: 0.02 };
+        pts[138] = { x: cx - rx * 0.66, y: cy + ry * 0.72, z: 0.01 };
+        pts[367] = { x: cx + rx * 0.66, y: cy + ry * 0.72, z: 0.01 };
+        pts[149] = { x: cx - rx * 0.40, y: cy + ry * 0.88, z: -0.01 };
+        pts[378] = { x: cx + rx * 0.40, y: cy + ry * 0.88, z: -0.01 };
+        pts[33] = { x: cx - rx * 0.64, y: cy - ry * 0.18, z: -0.01 };
+        pts[133] = { x: cx - rx * 0.25, y: cy - ry * 0.17, z: -0.02 };
+        pts[362] = { x: cx + rx * 0.25, y: cy - ry * 0.17, z: -0.02 };
+        pts[263] = { x: cx + rx * 0.64, y: cy - ry * 0.18, z: -0.01 };
+        pts[105] = { x: cx - rx * 0.48, y: cy - ry * 0.34, z: -0.02 };
+        pts[334] = { x: cx + rx * 0.48, y: cy - ry * 0.34, z: -0.02 };
+        pts[168] = { x: cx, y: cy - ry * 0.20, z: -0.03 };
+        pts[1] = { x: cx, y: cy + ry * 0.10, z: -0.06 };
+        pts[2] = { x: cx, y: cy + ry * 0.22, z: -0.04 };
+        pts[0] = { x: cx, y: cy + ry * 0.36, z: -0.03 };
+        pts[17] = { x: cx, y: cy + ry * 0.56, z: -0.03 };
+        pts[61] = { x: cx - rx * 0.36, y: cy + ry * 0.44, z: -0.02 };
+        pts[291] = { x: cx + rx * 0.36, y: cy + ry * 0.44, z: -0.02 };
+        pts[129] = { x: cx - rx * 0.23, y: cy + ry * 0.18, z: -0.03 };
+        pts[358] = { x: cx + rx * 0.23, y: cy + ry * 0.18, z: -0.03 };
+        pts[116] = { x: cx - rx * 0.72, y: cy - ry * 0.02, z: 0.01 };
+        pts[50] = { x: cx - rx * 0.52, y: cy + ry * 0.05, z: -0.01 };
+        pts[345] = { x: cx + rx * 0.72, y: cy - ry * 0.02, z: 0.01 };
+        pts[280] = { x: cx + rx * 0.52, y: cy + ry * 0.05, z: -0.01 };
+
+        return pts;
+      }
+
+      let pendingMeshResolve = null;
+      let pendingMeshReject = null;
+
+      function handleFaceMeshResults(results) {
+        const resolve = pendingMeshResolve;
+        const reject = pendingMeshReject;
+        pendingMeshResolve = null;
+        pendingMeshReject = null;
+
+        if (!results || !results.multiFaceLandmarks || !results.multiFaceLandmarks.length) {
+          if (reject) reject(new Error("Лицо не найдено на снимке"));
+          return;
+        }
+        if (resolve) resolve(results.multiFaceLandmarks[0]);
+      }
+
+      function initFaceMesh() {
+        try {
+          if (typeof window.FaceMesh !== "function") {
+            state.meshReady = false;
+            setEngineStatus("Резервный геометрический движок", "warn");
+            return;
+          }
+          const fm = new window.FaceMesh({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+          });
+          fm.setOptions({
+            maxNumFaces: 1,
+            refineLandmarks: true,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+            selfieMode: false,
+            staticImageMode: true
+          });
+          fm.onResults(handleFaceMeshResults);
+          state.faceMesh = fm;
+          state.meshReady = true;
+          setEngineStatus("Модель 468 точек активна", "ok");
+        } catch (_) {
+          state.meshReady = false;
+          setEngineStatus("Резервный геометрический движок", "warn");
+        }
+      }
+
+      async function detectLandmarksOnCanvas(canvas) {
+        if (!state.faceMesh || !state.meshReady) {
+          initFaceMesh();
+        }
+
+        if (state.faceMesh && state.meshReady) {
+          try {
+            const pts = await new Promise((resolve, reject) => {
+              pendingMeshResolve = resolve;
+              pendingMeshReject = reject;
+              const timer = setTimeout(() => {
+                if (pendingMeshReject === reject) {
+                  pendingMeshResolve = null;
+                  pendingMeshReject = null;
+                  reject(new Error("Таймаут модели"));
+                }
+              }, 8500);
+
+              state.faceMesh.send({ image: canvas })
+                .then(() => {})
+                .catch((err) => {
+                  clearTimeout(timer);
+                  pendingMeshResolve = null;
+                  pendingMeshReject = null;
+                  reject(err);
+                });
+            });
+            setEngineStatus("Модель 468 точек активна", "ok");
+            return pts;
+          } catch (err) {
+            if (err && err.message === "Лицо не найдено на снимке") {
+              throw err;
+            }
+            setEngineStatus("Резервный геометрический движок", "warn");
+          }
+        }
+
+        const fallbackPts = buildLocalFallbackLandmarks(canvas);
+        if (!fallbackPts) {
+          throw new Error("Лицо не найдено на снимке");
+        }
+        return fallbackPts;
+      }
+
+      function buildCanonicalCanvas(sourceCanvas, angleDeg) {
+        const out = document.createElement("canvas");
+        out.width = CANONICAL_SIZE;
+        out.height = CANONICAL_SIZE;
+        const ctx = out.getContext("2d", { willReadFrequently: true });
+
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
+
+        const sw = sourceCanvas.width;
+        const sh = sourceCanvas.height;
+        const scale = Math.min(CANONICAL_SIZE / sw, CANONICAL_SIZE / sh);
+        const dw = sw * scale;
+        const dh = sh * scale;
+
+        ctx.save();
+        ctx.translate(CANONICAL_SIZE / 2, CANONICAL_SIZE / 2);
+        if (angleDeg) {
+          ctx.rotate((-angleDeg * Math.PI) / 180);
+        }
+        ctx.drawImage(sourceCanvas, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+
+        return out;
+      }
+
+      function computeRollAngleDeg(pts) {
+        const leftOuter = pts[33];
+        const rightOuter = pts[263];
+        if (!leftOuter || !rightOuter) return 0;
+        const dy = rightOuter.y - leftOuter.y;
+        const dx = rightOuter.x - leftOuter.x;
+        if (Math.abs(dx) < 1e-5) return 0;
+        return Number(((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(1));
+      }
+
+      function estimateHeadYawAndLens(pts) {
+        const leftCheek = pts[234];
+        const rightCheek = pts[454];
+        const noseTip = pts[1];
+        const midX = (leftCheek.x + rightCheek.x) / 2;
+        const halfSpan = Math.max(0.05, Math.abs(rightCheek.x - leftCheek.x) / 2);
+        const offsetRatio = (noseTip.x - midX) / halfSpan;
+        const zDiff = (rightCheek.z || 0) - (leftCheek.z || 0);
+        const yawRad = Math.atan2(offsetRatio * 0.62 + zDiff * 1.35, 1.0);
+        const yawDeg = Number(((yawRad * 180) / Math.PI).toFixed(1));
+        const yawFactor = clamp(Math.cos(yawRad), 0.54, 1.0);
+
+        const faceSpanX = Math.abs(rightCheek.x - leftCheek.x);
+        const faceSpanY = Math.abs(pts[152].y - pts[10].y);
+        const areaRatio = Math.max(faceSpanX, faceSpanY * 0.82);
+        const closeUpFactor = clamp((areaRatio - 0.52) / 0.34, 0, 1);
+        const lensDistortionPct = Math.round(closeUpFactor * 100);
+
+        return { yawDeg, yawFactor, closeUpFactor, lensDistortionPct };
+      }
+
+      /* =====================================================================
+         4. ТРЁХСТУПЕНЧАТАЯ БИОМЕТРИЯ:
+            ЭТАП 1: АУДИТ ЧИТАЕМОСТИ КАДРА (БЕЗ ЛОЖНЫХ ОТКАЗОВ НА ПОРТРЕТАХ)
+            ЭТАП 2: ПЕРСПЕКТИВНО-КОМПЕНСИРОВАННЫЕ 6 ВЕКТОРОВ + КОСТНЫЙ РЕЛЬЕФ
+            ЭТАП 3: ЧЕСТНАЯ КАЛИБРОВКА ТИРА (SUB3 -> PSL GOD / GODDESS)
+      ====================================================================== */
+      function checkFrameReadability(canvas, pts, pose) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const imgData = ctx.getImageData(0, 0, w, h).data;
+
+        function sampleRegionStats(nx, ny, radiusPx) {
+          const cx = clamp(Math.round(nx * w), 2, w - 3);
+          const cy = clamp(Math.round(ny * h), 2, h - 3);
+          const r = radiusPx || 6;
+          let sum = 0;
+          let sumSq = 0;
+          let chromaSum = 0;
+          let edgeSum = 0;
+          let count = 0;
+
+          for (let dy = -r; dy <= r; dy++) {
+            const yy = clamp(cy + dy, 1, h - 2);
+            for (let dx = -r; dx <= r; dx++) {
+              const xx = clamp(cx + dx, 1, w - 2);
+              const idx = (yy * w + xx) * 4;
+              const rCh = imgData[idx];
+              const gCh = imgData[idx + 1];
+              const bCh = imgData[idx + 2];
+              const luma = 0.299 * rCh + 0.587 * gCh + 0.114 * bCh;
+
+              const idxRight = (yy * w + (xx + 1)) * 4;
+              const lumaRight = 0.299 * imgData[idxRight] + 0.587 * imgData[idxRight + 1] + 0.114 * imgData[idxRight + 2];
+
+              sum += luma;
+              sumSq += luma * luma;
+              chromaSum += Math.max(rCh, gCh, bCh) - Math.min(rCh, gCh, bCh);
+              edgeSum += Math.abs(luma - lumaRight);
+              count++;
+            }
+          }
+
+          const mean = count > 0 ? sum / count : 128;
+          const variance = count > 0 ? Math.max(0, sumSq / count - mean * mean) : 0;
+          return {
+            mean,
+            std: Math.sqrt(variance),
+            chroma: count > 0 ? chromaSum / count : 20,
+            sharpness: count > 0 ? edgeSum / count : 8
+          };
+        }
+
+        const reasons = [];
+        const tips = [];
+
+        const eyeLineY = Math.min(pts[33].y, pts[263].y, pts[133].y, pts[362].y);
+        const chinY = pts[152].y;
+        const lowerThirdVisible = chinY <= 0.992 && pts[172].y < 0.98 && pts[397].y < 0.98;
+
+        if (eyeLineY < 0.012 || chinY > 0.996) {
+          reasons.push("Линия глаз или подбородок обрезаны за границей кадра");
+          tips.push("Отведите камеру чуть дальше, чтобы верхняя и нижняя трети лица полностью входили в кадр.");
+        }
+
+        if (Math.abs(pose.yawDeg) > 34) {
+          reasons.push(`Слишком сильный поворот головы (${pose.yawDeg > 0 ? "+" : ""}${pose.yawDeg}°) — дальняя сторона лица перекрыта`);
+          tips.push("Разверните голову ближе к анфасу или ракурсу 3/4 (в пределах 30°).");
+        }
+
+        const noseStats = sampleRegionStats(pts[1].x, pts[1].y, 7);
+        const lCheekStats = sampleRegionStats((pts[234].x + pts[50].x) / 2, (pts[234].y + pts[50].y) / 2, 7);
+        const rCheekStats = sampleRegionStats((pts[454].x + pts[280].x) / 2, (pts[454].y + pts[280].y) / 2, 7);
+
+        const midMean = (noseStats.mean + lCheekStats.mean + rCheekStats.mean) / 3;
+        const midStd = (noseStats.std + lCheekStats.std + rCheekStats.std) / 3;
+        const midChroma = (noseStats.chroma + lCheekStats.chroma + rCheekStats.chroma) / 3;
+        const midSharpness = (noseStats.sharpness + lCheekStats.sharpness + rCheekStats.sharpness) / 3;
+
+        if (midMean < 18) {
+          reasons.push("Слишком тёмный кадр — черты лица находятся в глубокой тени");
+          tips.push("Встаньте лицом к источнику света или добавьте фронтальное освещение.");
+        } else if (midMean > 246 && midStd < 4.5) {
+          reasons.push("Сильный пересвет — светотень лица выбита вспышкой");
+          tips.push("Уберите прямую вспышку или отойдите от яркой лампы.");
+        } else if (midChroma < 2.2 && midMean > 228 && midSharpness < 4.2) {
+          reasons.push("Обнаружен контурный рисунок / нефотографическое изображение без светотени кожи");
+          tips.push("Загрузите реальную фотографию или селфи для точного биометрического расчёта.");
+        } else if (midSharpness < 1.35 && midStd < 6.0) {
+          reasons.push("Сильное размытие кадра — контуры черт лица не читаются");
+          tips.push("Зафиксируйте камеру и дождитесь фокусировки перед съёмкой.");
+        }
+
+        return {
+          readable: reasons.length === 0,
+          reasons,
+          tips,
+          lowerThirdVisible
+        };
+      }
+
+      function analyzeBoneAndContour(canvas, pts, yawFactor, closeUpFactor) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const imgData = ctx.getImageData(0, 0, w, h).data;
+
+        function lumaAt(nx, ny) {
+          const x = clamp(Math.round(nx * w), 1, w - 2);
+          const y = clamp(Math.round(ny * h), 1, h - 2);
+          const idx = (y * w + x) * 4;
+          return 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+        }
+
+        let jawEdgeSum = 0;
+        let jawSamples = 0;
+        for (let i = 1; i <= 7; i++) {
+          const t = i / 8;
+          const lx = pts[172].x * (1 - t) + pts[152].x * t;
+          const ly = pts[172].y * (1 - t) + pts[152].y * t;
+          jawEdgeSum += Math.abs(lumaAt(lx, ly - 0.018) - lumaAt(lx, ly + 0.018));
+          jawSamples++;
+
+          const rx = pts[397].x * (1 - t) + pts[152].x * t;
+          const ry = pts[397].y * (1 - t) + pts[152].y * t;
+          jawEdgeSum += Math.abs(lumaAt(rx, ry - 0.018) - lumaAt(rx, ry + 0.018));
+          jawSamples++;
+        }
+
+        const lZygoAbove = lumaAt((pts[116].x + pts[50].x) / 2, (pts[116].y + pts[50].y) / 2 - 0.015);
+        const lZygoBelow = lumaAt((pts[116].x + pts[50].x) / 2, (pts[116].y + pts[50].y) / 2 + 0.019);
+        const rZygoAbove = lumaAt((pts[345].x + pts[280].x) / 2, (pts[345].y + pts[280].y) / 2 - 0.015);
+        const rZygoBelow = lumaAt((pts[345].x + pts[280].x) / 2, (pts[345].y + pts[280].y) / 2 + 0.019);
+
+        const cheekRelief = (Math.abs(lZygoAbove - lZygoBelow) + Math.abs(rZygoAbove - rZygoBelow)) / 2;
+        const jawEdge = jawSamples > 0 ? jawEdgeSum / jawSamples : 10;
+
+        const perspectiveGain = 1 + closeUpFactor * 0.055;
+        const bizygoWidth = Math.max(0.04, dist2D(pts[234], pts[454]));
+        const midCheekWidth = Math.max(0.03, dist2D(pts[93], pts[323]));
+        const bigonialWidth = Math.max(0.03, dist2D(pts[172], pts[397]) * perspectiveGain);
+        const lowerCheekWidth = Math.max(0.02, dist2D(pts[138], pts[367]) * perspectiveGain);
+        const chinWidth = Math.max(0.01, dist2D(pts[149], pts[378]) * perspectiveGain);
+
+        const cheekFullnessRatio = midCheekWidth / bizygoWidth;
+        const lowerRoundnessRatio = lowerCheekWidth / bigonialWidth;
+        const chinBluntRatio = chinWidth / bigonialWidth;
+
+        const roundnessIndex =
+          clamp((cheekFullnessRatio - 0.92) * 3.1, 0, 1) * 0.40 +
+          clamp((lowerRoundnessRatio - 0.85) * 3.6, 0, 1) * 0.35 +
+          clamp((chinBluntRatio - 0.52) * 2.9, 0, 1) * 0.25;
+
+        const taperPct = Math.round(clamp((1 - roundnessIndex * 0.70) * 100, 22, 96));
+
+        const pixelRelief = (jawEdge / 35) * 0.56 + (cheekRelief / 29) * 0.44;
+        const compensatedPixelRelief = clamp(pixelRelief / Math.max(0.72, yawFactor), 0.14, 0.96);
+
+        const boneReliefRaw = compensatedPixelRelief * (0.72 + (taperPct / 100) * 0.28) - roundnessIndex * 0.09;
+        const boneReliefPct = Math.round(clamp(boneReliefRaw * 100, 18, 96));
+
+        return {
+          boneReliefPct,
+          taperPct,
+          roundnessIndex
+        };
+      }
+
+      function computeMetrics(pts, canvas) {
+        const pose = estimateHeadYawAndLens(pts);
+        const readability = checkFrameReadability(canvas, pts, pose);
+        const bone = analyzeBoneAndContour(canvas, pts, pose.yawFactor, pose.closeUpFactor);
+
+        const leftTiltDeg = ((Math.atan2(pts[133].y - pts[33].y, Math.max(1e-4, pts[133].x - pts[33].x)) * 180) / Math.PI);
+        const rightTiltDeg = ((Math.atan2(pts[263].y - pts[362].y, Math.max(1e-4, Math.abs(pts[263].x - pts[362].x))) * 180) / Math.PI);
+        const avgCanthalDeg = Number((((leftTiltDeg + rightTiltDeg) / 2)).toFixed(1));
+        const intercanthalDist = Math.max(0.01, dist2D(pts[133], pts[362]));
+        const avgEyeWidth = Math.max(0.01, (dist2D(pts[33], pts[133]) + dist2D(pts[362], pts[263])) / 2);
+        const eyeSpacingRatio = intercanthalDist / avgEyeWidth;
+        const tiltScore = avgCanthalDeg < 0
+          ? clamp(48 + avgCanthalDeg * 6.5, 14, 50)
+          : clamp(50 + avgCanthalDeg * 5.6, 48, 96);
+        const spacingPenalty = Math.abs(eyeSpacingRatio - 1.04) * 32;
+        const canthalPct = Math.round(clamp(tiltScore - spacingPenalty, 16, 96));
+
+        const eyeDist = Math.max(0.02, dist2D(pts[33], pts[263]));
+        const midVertical = Math.max(0.015, dist2D(pts[168], pts[0]) * (1 - pose.closeUpFactor * 0.04));
+        const midfaceRatio = Number((eyeDist / midVertical).toFixed(2));
+        const bizygoWidth = Math.max(0.04, dist2D(pts[234], pts[454]));
+        const fwhr = Number((bizygoWidth / Math.max(0.03, dist2D(pts[105], pts[2]))).toFixed(2));
+        const midfacePct = Math.round(
+          clamp(93 - Math.abs(midfaceRatio - 2.08) * 46 - Math.abs(fwhr - 1.84) * 14, 18, 96)
+        );
+
+        const bigonialWidth = Math.max(0.03, dist2D(pts[172], pts[397]) * (1 + pose.closeUpFactor * 0.055));
+        const jawRatio = bigonialWidth / bizygoWidth;
+        const jawGeomPct = clamp(95 - Math.abs(jawRatio - 0.78) * 125, 20, 96);
+        const jawZygosPct = Math.round(clamp(jawGeomPct * 0.64 + bone.taperPct * 0.36, 20, 96));
+
+        const chinHeight = Math.max(0.01, dist2D(pts[17], pts[152]));
+        const philtrumHeight = Math.max(0.008, dist2D(pts[2], pts[0]));
+        const chinPhiltrumRatio = chinHeight / philtrumHeight;
+        const mouthWidth = Math.max(0.015, dist2D(pts[61], pts[291]));
+        const noseWidth = Math.max(0.01, dist2D(pts[129], pts[358]) * (1 - pose.closeUpFactor * 0.06));
+        const mouthNoseRatio = mouthWidth / noseWidth;
+        const chinPhiltrumPct = Math.round(
+          clamp(95 - Math.abs(chinPhiltrumRatio - 2.1) * 26 - Math.abs(mouthNoseRatio - 1.52) * 22, 18, 96)
+        );
+
+        const midX = (pts[234].x + pts[454].x) / 2;
+        const pairs = [
+          [33, 263],
+          [133, 362],
+          [61, 291],
+          [172, 397],
+          [105, 334]
+        ];
+        let asymSum = 0;
+        pairs.forEach(([lIdx, rIdx]) => {
+          const lDist = Math.abs(pts[lIdx].x - midX);
+          const rDist = Math.abs(pts[rIdx].x - midX);
+          const vDiff = Math.abs(pts[lIdx].y - pts[rIdx].y);
+          asymSum += (Math.abs(lDist - rDist) + vDiff * 0.85) / bizygoWidth;
+        });
+        const rawAsym = asymSum / pairs.length;
+        const yawAdjustedAsym = Math.max(0, rawAsym - Math.abs(pose.yawDeg) * 0.0052);
+        const symmetryPct = Math.round(clamp(97 - yawAdjustedAsym * 145, 16, 97));
+
+        const reliefPct = bone.boneReliefPct;
+
+        const faceHeight = Math.max(0.05, dist2D(pts[10], pts[152]));
+        const browEyeDist = Math.abs((pts[105].y + pts[334].y) / 2 - (pts[33].y + pts[263].y) / 2) / faceHeight;
+        const maleSignal = (jawRatio - 0.75) * 2.2 + (reliefPct - 50) * 0.014 + (0.095 - browEyeDist) * 11;
+        const autoGender = maleSignal >= 0.12 ? "male" : "female";
+
+        return {
+          readability,
+          yawDeg: pose.yawDeg,
+          lensDistortionPct: pose.lensDistortionPct,
+          avgCanthalDeg,
+          midfaceRatio,
+          fwhr,
+          boneReliefPct: reliefPct,
+          taperPct: bone.taperPct,
+          roundnessIndex: bone.roundnessIndex,
+          canthalPct,
+          midfacePct,
+          jawZygosPct,
+          chinPhiltrumPct,
+          symmetryPct,
+          reliefPct,
+          autoGender
+        };
+      }
+
+      function evaluateFace(metrics, gender) {
+        const scale = gender === "female" ? FEMALE_TIERS : MALE_TIERS;
+
+        if (metrics.readability && !metrics.readability.readable) {
+          return {
+            unreadable: true,
+            readability: metrics.readability,
+            tier: { id: "unknown", label: "Не определён", percentile: "Нет данных", archetype: "Кадр не прошёл аудит читаемости" },
+            potentialTier: { id: "unknown", label: "—" },
+            pslScore: null,
+            harmonyPct: null,
+            structurePct: null,
+            rationale: "",
+            scale,
+            strengths: [],
+            improvements: metrics.readability.tips
+          };
+        }
+
+        const harmonyRaw =
+          metrics.symmetryPct * 0.28 +
+          metrics.midfacePct * 0.24 +
+          metrics.canthalPct * 0.24 +
+          metrics.chinPhiltrumPct * 0.24;
+
+        const structureRaw =
+          metrics.reliefPct * 0.46 +
+          metrics.jawZygosPct * 0.32 +
+          metrics.chinPhiltrumPct * 0.12 +
+          metrics.midfacePct * 0.10;
+
+        const harmonyPct = Math.round(clamp(harmonyRaw, 12, 98));
+        const structurePct = Math.round(clamp(structureRaw, 12, 98));
+
+        const compositePct = harmonyPct * 0.52 + structurePct * 0.48;
+        let rawPsl = 1.4 + ((compositePct - 22) / 72) * 7.6;
+
+        let rationale = "";
+
+        // Защита гармоничных round faces: высокая симметрия и баланс пропорций удерживают их в MTN / MTB
+        const isHarmoniousRoundFace =
+          metrics.roundnessIndex > 0.25 &&
+          harmonyPct >= 66 &&
+          metrics.symmetryPct >= 68;
+
+        if (isHarmoniousRoundFace) {
+          const harmonyFloor = 4.65 + clamp((harmonyPct - 66) / 30, 0, 1) * 0.75;
+          if (rawPsl < harmonyFloor) {
+            rawPsl = harmonyFloor;
+          }
+          rationale = `Сбалансированный round face: высокая симметрия (${metrics.symmetryPct}%) и гармония пропорций (${harmonyPct}%) удерживают оценку в ${gender === "female" ? "MTB" : "MTN"} несмотря на мягкий контур овала.`;
+        } else if (metrics.roundnessIndex > 0.45 && harmonyPct < 60) {
+          rawPsl -= (metrics.roundnessIndex - 0.45) * 1.4;
+          rationale = `Округлый контур сочетается со сниженной гармонией (${harmonyPct}%) и слабым костным рельефом (${metrics.reliefPct}%), что смещает оценку в нижний диапазон.`;
+        }
+
+        if (metrics.reliefPct < 46) {
+          rawPsl = Math.min(rawPsl, 5.45);
+          if (!rationale) {
+            rationale = `Оценка определяется ровной геометрией (гармония ${harmonyPct}%), при этом умеренный костный рельеф (${metrics.reliefPct}%) ограничивает выход выше ${gender === "female" ? "MTB" : "MTN"}.`;
+          }
+        } else if (metrics.reliefPct < 62) {
+          rawPsl = Math.min(rawPsl, 6.48);
+          if (!rationale) {
+            rationale = `Хороший баланс пропорций (${harmonyPct}%) и заметная костная чёткость (${metrics.reliefPct}%) выводят результат в ${gender === "female" ? "HTB" : "HTN"}.`;
+          }
+        } else if (!rationale) {
+          rationale = `Высокий костный рельеф скул и челюсти (${metrics.reliefPct}%) в сочетании с сильной гармонией (${harmonyPct}%) формирует высокий структурный балл.`;
+        }
+
+        const pslScore = Number(clamp(rawPsl, 1.2, 9.8).toFixed(1));
+        const tier = scale.find((t) => pslScore >= t.min && pslScore < t.max) || scale[scale.length - 1];
+
+        const potentialScore = clamp(
+          pslScore + (100 - metrics.reliefPct) * 0.016 + (100 - metrics.jawZygosPct) * 0.010,
+          pslScore,
+          9.4
+        );
+        const potentialTier = scale.find((t) => potentialScore >= t.min && potentialScore < t.max) || scale[scale.length - 1];
+
+        const items = [
+          { name: "3D-симметрия лица", val: metrics.symmetryPct },
+          { name: "Компактность средней трети и fWHR", val: metrics.midfacePct },
+          { name: "Скулы и угол челюсти", val: metrics.jawZygosPct },
+          { name: "Подбородок и нижняя треть", val: metrics.chinPhiltrumPct },
+          { name: "Кантовый наклон и посадка глаз", val: metrics.canthalPct },
+          { name: "Костный рельеф и светотень", val: metrics.reliefPct }
+        ];
+
+        const desc = [...items].sort((a, b) => b.val - a.val);
+        const asc = [...items].sort((a, b) => a.val - b.val);
+
+        const strengths = desc.slice(0, 3).map(
+          (it) => `${it.name} (${it.val}%) — сильный опорный показатель лица.`
+        );
+        const improvements = asc.slice(0, 3).map(
+          (it) => `${it.name} (${it.val}%) — основной фактор, сдерживающий итоговый тир.`
+        );
+
+        return {
+          unreadable: false,
+          readability: metrics.readability,
+          tier,
+          potentialTier,
+          pslScore,
+          harmonyPct,
+          structurePct,
+          rationale,
+          scale,
+          strengths,
+          improvements
+        };
+      }
+
+      /* =====================================================================
+         5. ОТРИСОВКА ПРЕВЬЮ И ВЫВОД РЕЗУЛЬТАТОВ
+      ====================================================================== */
+      function renderPreviewCanvas() {
+        const canvas = document.getElementById("previewCanvas");
+        const placeholder = document.getElementById("emptyPhotoPlaceholder");
+        if (!canvas) return;
+
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width;
+        const h = canvas.height;
+
+        if (!state.alignedCanvas) {
+          ctx.clearRect(0, 0, w, h);
+          if (placeholder) placeholder.classList.remove("hidden");
+          return;
+        }
+
+        if (placeholder) placeholder.classList.add("hidden");
+
+        ctx.clearRect(0, 0, w, h);
+        const src = state.alignedCanvas;
+        const scale = Math.min(w / src.width, h / src.height);
+        const dw = src.width * scale;
+        const dh = src.height * scale;
+        const ox = (w - dw) / 2;
+        const oy = (h - dh) / 2;
+
+        ctx.drawImage(src, ox, oy, dw, dh);
+
+        if (!state.landmarks || state.layerMode === "clean") return;
+
+        const toX = (nx) => ox + nx * dw;
+        const toY = (ny) => oy + ny * dh;
+
+        if (state.layerMode === "mesh") {
+          ctx.save();
+          ctx.fillStyle = "rgba(56, 189, 248, 0.88)";
+          for (let i = 0; i < state.landmarks.length; i++) {
+            const p = state.landmarks[i];
+            ctx.beginPath();
+            ctx.arc(toX(p.x), toY(p.y), 1.65, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (state.layerMode === "guides") {
+          const pts = state.landmarks;
+          ctx.save();
+          ctx.lineWidth = 2.2;
+
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+          ctx.beginPath();
+          ctx.moveTo(toX(pts[33].x), toY(pts[33].y));
+          ctx.lineTo(toX(pts[263].x), toY(pts[263].y));
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(34, 211, 238, 0.92)";
+          ctx.beginPath();
+          ctx.moveTo(toX(pts[234].x), toY(pts[234].y));
+          ctx.lineTo(toX(pts[454].x), toY(pts[454].y));
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.94)";
+          ctx.beginPath();
+          ctx.moveTo(toX(pts[172].x), toY(pts[172].y));
+          ctx.lineTo(toX(pts[152].x), toY(pts[152].y));
+          ctx.lineTo(toX(pts[397].x), toY(pts[397].y));
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+
+      function syncCanvasResolution() {
+        const canvas = document.getElementById("previewCanvas");
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.max(300, Math.round(rect.width * dpr));
+        const targetH = Math.max(360, Math.round(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+          renderPreviewCanvas();
+        }
+      }
+
+      function renderEvaluation() {
+        if (!state.metrics) return;
+        const m = state.metrics;
+        const ev = evaluateFace(m, state.gender);
+        state.evaluation = ev;
+
+        updateGenderButtonsVisual();
+        const isFemale = state.gender === "female";
+
+        const autoNote = document.getElementById("genderAutoNote");
+        if (autoNote) {
+          autoNote.textContent = `Автоопределение: ${m.autoGender === "female" ? "Девушка" : "Парень"} · Шкала: ${isFemale ? "Девушка" : "Парень"}`;
+        }
+
+        const alertBox = document.getElementById("readabilityAlert");
+        const reasonEl = document.getElementById("readabilityReasonText");
+        const lowerNoteBox = document.getElementById("lowerThirdNoteBox");
+        const tipsUl = document.getElementById("readabilityTipsList");
+        const rationaleBox = document.getElementById("tierRationaleBox");
+        const downloadBtn = document.getElementById("btnDownloadCard");
+
+        const tierBoxCard = document.getElementById("tierBoxCard");
+        const tierValueEl = document.getElementById("tierValueText");
+        const tierArchEl = document.getElementById("tierArchetypeText");
+        const pslScoreEl = document.getElementById("pslScoreText");
+        const percentileEl = document.getElementById("percentileText");
+        const potentialEl = document.getElementById("potentialText");
+        const scaleBadges = document.getElementById("tierScaleBadges");
+        const harmonyPctEl = document.getElementById("harmonyPctText");
+        const harmonyBarEl = document.getElementById("harmonyBar");
+        const structurePctEl = document.getElementById("structurePctText");
+        const structureBarEl = document.getElementById("structureBar");
+
+        if (downloadBtn) downloadBtn.disabled = false;
+
+        if (ev.unreadable) {
+          if (alertBox) {
+            alertBox.classList.remove("hidden");
+            alertBox.classList.add("flex");
+          }
+          if (rationaleBox) rationaleBox.classList.add("hidden");
+          if (reasonEl) reasonEl.textContent = ev.readability.reasons.join(". ") + ".";
+
+          if (lowerNoteBox) {
+            if (ev.readability.lowerThirdVisible) {
+              lowerNoteBox.classList.remove("hidden");
+              lowerNoteBox.textContent = `Видимая нижняя треть: геометрия челюсти ${m.jawZygosPct}%, рельеф ${m.reliefPct}% (итоговый тир не присвоен из-за нечитаемости всего кадра).`;
+            } else {
+              lowerNoteBox.classList.add("hidden");
+            }
+          }
+
+          if (tipsUl) {
+            tipsUl.innerHTML = "";
+            ev.readability.tips.forEach((tip) => {
+              const li = document.createElement("li");
+              li.textContent = "• " + tip;
+              tipsUl.appendChild(li);
+            });
+          }
+
+          if (tierBoxCard) tierBoxCard.classList.remove("tier-glow-active");
+          if (tierValueEl) {
+            tierValueEl.textContent = "Не определён";
+            tierValueEl.className = "block text-xl sm:text-2xl font-black text-amber-400 mt-1";
+          }
+          if (tierArchEl) tierArchEl.textContent = ev.tier.archetype;
+          if (pslScoreEl) pslScoreEl.textContent = "— / 10";
+          if (percentileEl) percentileEl.textContent = "Недостаточно данных";
+          if (potentialEl) potentialEl.textContent = "Потенциал: —";
+
+          if (scaleBadges) {
+            scaleBadges.innerHTML = "";
+            ev.scale.forEach((item) => {
+              const span = document.createElement("span");
+              span.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-obsidian-elevated/60 border border-gray-800 text-slate-500";
+              span.textContent = item.label;
+              scaleBadges.appendChild(span);
+            });
+          }
+
+          if (harmonyPctEl) harmonyPctEl.textContent = "Н/Д";
+          if (harmonyBarEl) harmonyBarEl.style.width = "0%";
+          if (structurePctEl) structurePctEl.textContent = "Н/Д";
+          if (structureBarEl) structureBarEl.style.width = "0%";
+        } else {
+          if (alertBox) {
+            alertBox.classList.add("hidden");
+            alertBox.classList.remove("flex");
+          }
+          if (lowerNoteBox) lowerNoteBox.classList.add("hidden");
+
+          if (rationaleBox && ev.rationale) {
+            rationaleBox.classList.remove("hidden");
+            rationaleBox.textContent = ev.rationale;
+          }
+
+          if (tierValueEl) {
+            tierValueEl.textContent = ev.tier.label;
+            const lowTier = ev.pslScore < 4.5;
+            tierValueEl.className = `block text-xl sm:text-2xl font-black mt-1 tabular-nums ${
+              lowTier ? "text-amber-300" : isFemale ? "text-pink-400" : "text-sky-400"
+            }`;
+            if (tierBoxCard) {
+              const glowColor = lowTier
+                ? "rgba(251, 191, 36, 0.42)"
+                : isFemale
+                ? "rgba(244, 114, 182, 0.46)"
+                : "rgba(56, 189, 248, 0.46)";
+              tierBoxCard.style.setProperty("--tier-glow", glowColor);
+              tierBoxCard.classList.add("tier-glow-active");
+            }
+          }
+          if (tierArchEl) tierArchEl.textContent = ev.tier.archetype;
+          if (pslScoreEl) pslScoreEl.textContent = `${ev.pslScore.toFixed(1)} / 10`;
+          if (percentileEl) percentileEl.textContent = `Перцентиль: ${ev.tier.percentile}`;
+          if (potentialEl) potentialEl.textContent = `Потенциал: ${ev.potentialTier.label}`;
+
+          if (scaleBadges) {
+            scaleBadges.innerHTML = "";
+            ev.scale.forEach((item) => {
+              const active = item.id === ev.tier.id;
+              const span = document.createElement("span");
+              span.className = active
+                ? `px-2.5 py-1 rounded-lg text-xs font-black tabular-nums text-slate-950 ${isFemale ? "bg-pink-400" : "bg-sky-400"}`
+                : "px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums bg-obsidian-elevated border border-gray-800 text-slate-400";
+              span.textContent = item.label;
+              scaleBadges.appendChild(span);
+            });
+          }
+
+          if (harmonyPctEl) harmonyPctEl.textContent = `${ev.harmonyPct}%`;
+          if (harmonyBarEl) harmonyBarEl.style.width = `${ev.harmonyPct}%`;
+          if (structurePctEl) structurePctEl.textContent = `${ev.structurePct}%`;
+          if (structureBarEl) structureBarEl.style.width = `${ev.structurePct}%`;
+        }
+
+        const detailsSec = document.getElementById("detailsSection");
+        if (detailsSec) {
+          detailsSec.classList.remove("hidden");
+          detailsSec.classList.add("grid");
+        }
+
+        const metricsList = document.getElementById("metricsList");
+        const rows = [
+          {
+            label: "Кантовый наклон и посадка глаз",
+            val: ev.unreadable ? null : m.canthalPct,
+            sub: ev.unreadable ? "Не определено" : `Угол наклона: ${m.avgCanthalDeg > 0 ? "+" : ""}${m.avgCanthalDeg}°`
+          },
+          {
+            label: "Компактность средней трети и fWHR",
+            val: ev.unreadable ? null : m.midfacePct,
+            sub: ev.unreadable ? "Не определено" : `Midface: ${m.midfaceRatio} · fWHR: ${m.fwhr}`
+          },
+          {
+            label: "Скулы и угол челюсти",
+            val: ev.unreadable ? null : m.jawZygosPct,
+            sub: `Сужение нижнего контура (Taper): ${m.taperPct}%`
+          },
+          {
+            label: "Подбородок и нижняя треть",
+            val: ev.unreadable ? null : m.chinPhiltrumPct,
+            sub: "Баланс высоты подбородка, фильтрума и ширины рта"
+          },
+          {
+            label: "3D-симметрия (с учётом поворота 3/4)",
+            val: ev.unreadable ? null : m.symmetryPct,
+            sub: `Компенсация поворота головы: ${m.yawDeg > 0 ? "+" : ""}${m.yawDeg}°`
+          },
+          {
+            label: "Костный рельеф и светотень",
+            val: ev.unreadable ? null : m.reliefPct,
+            sub: `Контраст подскуловой зоны и края челюсти: ${m.reliefPct}%`
+          }
+        ];
+
+        if (metricsList) {
+          metricsList.innerHTML = "";
+          rows.forEach((r) => {
+            const card = document.createElement("div");
+            card.className = "rounded-2xl bg-obsidian-inner border border-gray-800 p-3.5 flex flex-col gap-2";
+
+            const top = document.createElement("div");
+            top.className = "flex items-center justify-between gap-2 text-xs sm:text-sm";
+            const title = document.createElement("span");
+            title.className = "font-bold text-slate-200";
+            title.textContent = r.label;
+            const score = document.createElement("span");
+            score.className = r.val === null ? "font-bold text-amber-300" : "font-extrabold text-sky-300 tabular-nums";
+            score.textContent = r.val === null ? "Н/Д" : `${r.val}%`;
+            top.appendChild(title);
+            top.appendChild(score);
+
+            const sub = document.createElement("p");
+            sub.className = "text-xs text-slate-400";
+            sub.textContent = r.sub;
+
+            const track = document.createElement("div");
+            track.className = "h-1.5 rounded-full bg-obsidian-elevated overflow-hidden";
+            const bar = document.createElement("div");
+            bar.className = "metric-progress-fill h-full rounded-full bg-sky-400";
+            bar.style.width = r.val === null ? "0%" : `${r.val}%`;
+            track.appendChild(bar);
+
+            card.appendChild(top);
+            card.appendChild(sub);
+            card.appendChild(track);
+            metricsList.appendChild(card);
+          });
+        }
+
+        const sUl = document.getElementById("strengthsList");
+        const iUl = document.getElementById("improvementsList");
+        if (sUl) {
+          sUl.innerHTML = "";
+          if (ev.unreadable) {
+            const li = document.createElement("li");
+            li.className = "text-slate-400";
+            li.textContent = "Сильные стороны не зафиксированы — требуется снимок с лучшей читаемостью.";
+            sUl.appendChild(li);
+          } else {
+            ev.strengths.forEach((txt) => {
+              const li = document.createElement("li");
+              li.textContent = "• " + txt;
+              sUl.appendChild(li);
+            });
+          }
+        }
+        if (iUl) {
+          iUl.innerHTML = "";
+          ev.improvements.forEach((txt) => {
+            const li = document.createElement("li");
+            li.textContent = "• " + txt;
+            iUl.appendChild(li);
+          });
+        }
+      }
+
+      async function runAnalysisFromCanvas(rawCanvas) {
+        if (!rawCanvas) return;
+        setProcessing(true, "Этап 1–2: аудит кадра и расчёт 468 ориентиров...");
+        setTelemetry("Обработка...", "—", "—");
+
+        try {
+          const firstPassCanvas = buildCanonicalCanvas(rawCanvas, 0);
+          let pts = await detectLandmarksOnCanvas(firstPassCanvas);
+          let roll = computeRollAngleDeg(pts);
+          let finalCanvas = firstPassCanvas;
+
+          if (Math.abs(roll) >= 1.2) {
+            finalCanvas = buildCanonicalCanvas(rawCanvas, roll);
+            try {
+              const secondPts = await detectLandmarksOnCanvas(finalCanvas);
+              if (secondPts && secondPts.length >= 460) {
+                pts = secondPts;
+                roll = Number((roll + computeRollAngleDeg(secondPts)).toFixed(1));
+              }
+            } catch (_) {}
+          }
+
+          state.alignedCanvas = finalCanvas;
+          state.landmarks = pts;
+          state.rollDeg = roll;
+
+          const metrics = computeMetrics(pts, finalCanvas);
+          state.metrics = metrics;
+          state.yawDeg = metrics.yawDeg;
+          state.lensDistortionPct = metrics.lensDistortionPct;
+          state.readability = metrics.readability;
+          state.autoGender = metrics.autoGender;
+
+          if (!state.userOverrodeGender) {
+            state.gender = metrics.autoGender;
+          }
+
+          renderPreviewCanvas();
+          renderEvaluation();
+
+          const sumCard = document.getElementById("summaryResultCard");
+          if (sumCard) {
+            sumCard.classList.remove("card-reveal");
+            void sumCard.offsetWidth;
+            sumCard.classList.add("card-reveal");
+          }
+
+          const anglesStr = `${roll > 0 ? "+" : ""}${roll}° / ${metrics.yawDeg > 0 ? "+" : ""}${metrics.yawDeg}°`;
+          const lensStr = metrics.lensDistortionPct > 25 ? `Компенсация (${metrics.lensDistortionPct}%)` : "Нормальная дистанция";
+
+          if (!metrics.readability.readable) {
+            setTelemetry("Кадр нечитаем", anglesStr, lensStr);
+            showToast("Этап 1: недостаточно данных — проверьте подсказки", "warn");
+          } else {
+            setTelemetry("Кадр читаем · ОК", anglesStr, lensStr);
+            showToast("Трёхэтапный анализ завершён", "ok");
+          }
+        } catch (err) {
+          state.alignedCanvas = buildCanonicalCanvas(rawCanvas, 0);
+          state.landmarks = null;
+          state.metrics = null;
+          state.evaluation = null;
+          renderPreviewCanvas();
+          const dlBtn = document.getElementById("btnDownloadCard");
+          if (dlBtn) dlBtn.disabled = true;
+          setTelemetry("Лицо не найдено", "—", "—");
+          showToast(err && err.message ? err.message : "Не удалось распознать лицо", "error");
+        } finally {
+          setProcessing(false);
+        }
+      }
+
+      /* =====================================================================
+         6. ЭКСПОРТ PNG КАРТОЧКИ (1080×1350)
+      ====================================================================== */
+      function downloadResultCard() {
+        if (!state.metrics || !state.evaluation) {
+          showToast("Сначала выполните анализ фото", "warn");
+          return;
+        }
+
+        const out = document.createElement("canvas");
+        out.width = 1080;
+        out.height = 1350;
+        const ctx = out.getContext("2d");
+
+        const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
+        grad.addColorStop(0, "#090d16");
+        grad.addColorStop(1, "#111827");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1080, 1350);
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "800 24px Inter, sans-serif";
+        ctx.fillText("PSL AI · БИОМЕТРИЧЕСКАЯ СТУДИЯ", 72, 86);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "900 44px Inter, sans-serif";
+        ctx.fillText("Анализ пропорций лица", 72, 142);
+
+        const photoX = 72;
+        const photoY = 185;
+        const photoW = 440;
+        const photoH = 550;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(photoX, photoY, photoW, photoH, 28);
+        ctx.clip();
+
+        if (state.alignedCanvas) {
+          const src = state.alignedCanvas;
+          const sc = Math.min(photoW / src.width, photoH / src.height);
+          const dw = src.width * sc;
+          const dh = src.height * sc;
+          ctx.drawImage(src, photoX + (photoW - dw) / 2, photoY + (photoH - dh) / 2, dw, dh);
+        } else {
+          ctx.fillStyle = "#0c1220";
+          ctx.fillRect(photoX, photoY, photoW, photoH);
+        }
+        ctx.restore();
+
+        const infoX = 544;
+        const infoW = 464;
+        ctx.fillStyle = "#111827";
+        ctx.beginPath();
+        ctx.roundRect(infoX, photoY, infoW, photoH, 28);
+        ctx.fill();
+
+        const ev = state.evaluation;
+        const m = state.metrics;
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "700 20px Inter, sans-serif";
+        ctx.fillText("ИТОГОВЫЙ ТИР", infoX + 32, photoY + 54);
+
+        ctx.fillStyle = ev.unreadable ? "#fbbf24" : "#38bdf8";
+        ctx.font = "900 50px Inter, sans-serif";
+        ctx.fillText(ev.tier.label, infoX + 32, photoY + 118);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 34px Inter, sans-serif";
+        ctx.fillText(ev.unreadable ? "Балл: — / 10" : `Балл: ${ev.pslScore.toFixed(1)} / 10`, infoX + 32, photoY + 176);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 21px Inter, sans-serif";
+        const desc = ev.unreadable ? (ev.readability.reasons[0] || "Недостаточно данных") : (ev.rationale || ev.tier.archetype);
+        wrapCanvasText(ctx, desc, infoX + 32, photoY + 228, infoW - 64, 30, 5);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 20px Inter, sans-serif";
+        ctx.fillText(`Шкала: ${state.gender === "female" ? "Девушка" : "Парень"}`, infoX + 32, photoY + 432);
+        ctx.fillText(`Наклон: ${state.rollDeg}° · Поворот 3/4: ${m.yawDeg}°`, infoX + 32, photoY + 468);
+        if (!ev.unreadable) {
+          ctx.fillText(`Гармония: ${ev.harmonyPct}% · Рельеф: ${ev.structurePct}%`, infoX + 32, photoY + 504);
+        }
+
+        const bottomY = 775;
+        ctx.fillStyle = "#111827";
+        ctx.beginPath();
+        ctx.roundRect(72, bottomY, 936, 495, 28);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 28px Inter, sans-serif";
+        ctx.fillText("Биометрические показатели", 108, bottomY + 56);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 22px Inter, sans-serif";
+        if (ev.unreadable) {
+          wrapCanvasText(ctx, "Причина: " + ev.readability.reasons.join(". "), 108, bottomY + 114, 864, 34, 3);
+          wrapCanvasText(ctx, "Рекомендация: " + (ev.readability.tips[0] || "Сделайте снимок анфас при хорошем освещении."), 108, bottomY + 245, 864, 34, 3);
+        } else {
+          const lines = [
+            `• Кантовый наклон и посадка глаз: ${m.canthalPct}% (${m.avgCanthalDeg > 0 ? "+" : ""}${m.avgCanthalDeg}°)`,
+            `• Компактность средней трети и fWHR: ${m.midfacePct}% (${m.midfaceRatio} / ${m.fwhr})`,
+            `• Скулы и угол челюсти: ${m.jawZygosPct}% (Taper ${m.taperPct}%)`,
+            `• Подбородок и нижняя треть: ${m.chinPhiltrumPct}%`,
+            `• 3D-симметрия: ${m.symmetryPct}% · Костный рельеф: ${m.reliefPct}%`,
+            `• Вектор роста: ${ev.improvements[0] || ""}`
+          ];
+          lines.forEach((line, idx) => {
+            wrapCanvasText(ctx, line, 108, bottomY + 110 + idx * 54, 864, 30, 1);
+          });
+        }
+
+        const link = document.createElement("a");
+        link.download = "psl-ai-card.png";
+        link.href = out.toDataURL("image/png");
+        link.click();
+        showToast("Карточка PNG (1080×1350) сохранена", "ok");
+      }
+
+      function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+        const words = String(text || "").split(/\s+/).filter(Boolean);
+        let line = "";
+        let count = 0;
+
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + " " + words[i] : words[i];
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, y + count * lineHeight);
+            line = words[i];
+            count++;
+            if (maxLines && count >= maxLines) return;
+          } else {
+            line = test;
+          }
+        }
+        if (line && (!maxLines || count < maxLines)) {
+          ctx.fillText(line, x, y + count * lineHeight);
+        }
+      }
+
+      /* =====================================================================
+         7. ЖИВАЯ СЕЛФИ-КАМЕРА (ПОЛНОЕ ОТКЛЮЧЕНИЕ БЛОКИРОВОК ПРИ ЗАКРЫТИИ)
+      ====================================================================== */
+      async function openCameraModal() {
+        const modal = document.getElementById("cameraModal");
+        const errBox = document.getElementById("cameraErrorBox");
+        if (errBox) {
+          errBox.classList.add("hidden");
+          errBox.classList.remove("flex");
+        }
+        if (modal) {
+          modal.classList.remove("modal-closed");
+          modal.classList.add("modal-open");
+        }
+        await startCameraStream();
+      }
+
+      async function startCameraStream() {
+        stopCameraStream();
+        const video = document.getElementById("cameraVideo");
+        const errBox = document.getElementById("cameraErrorBox");
+        const errText = document.getElementById("cameraErrorText");
+
+        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (errText) {
+            errText.textContent = "Камера доступна только по HTTPS или при разрешении браузера. Используйте загрузку из галереи.";
+          }
+          if (errBox) {
+            errBox.classList.remove("hidden");
+            errBox.classList.add("flex");
+          }
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          state.cameraStream = stream;
+          if (video) {
+            video.srcObject = stream;
+            await video.play().catch(() => {});
+          }
+          if (errBox) {
+            errBox.classList.add("hidden");
+            errBox.classList.remove("flex");
+          }
+        } catch (_) {
+          if (errText) {
+            errText.textContent = "Доступ к камере отклонён или занят другим приложением. Загрузите фото из галереи.";
+          }
+          if (errBox) {
+            errBox.classList.remove("hidden");
+            errBox.classList.add("flex");
+          }
+        }
+      }
+
+      function stopCameraStream() {
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach((track) => {
+            try {
+              track.stop();
+            } catch (_) {}
+          });
+          state.cameraStream = null;
+        }
+        const video = document.getElementById("cameraVideo");
+        if (video) video.srcObject = null;
+      }
+
+      function closeCameraModal() {
+        stopCameraStream();
+        const modal = document.getElementById("cameraModal");
+        if (modal) {
+          modal.classList.remove("modal-open");
+          modal.classList.add("modal-closed");
+        }
+      }
+
+      async function captureFromCamera() {
+        const video = document.getElementById("cameraVideo");
+        if (!video || !video.videoWidth || !video.videoHeight) {
+          showToast("Поток камеры ещё не готов", "warn");
+          return;
+        }
+        const snap = document.createElement("canvas");
+        snap.width = video.videoWidth;
+        snap.height = video.videoHeight;
+        snap.getContext("2d").drawImage(video, 0, 0);
+        closeCameraModal();
+        await runAnalysisFromCanvas(snap);
+      }
+
+      /* =====================================================================
+         8. КАЛЬКУЛЯТОР БУДУЩЕГО РОСТА (АВТООПРЕДЕЛЕНИЕ LATE BLOOMER) И ИМТ
+      ====================================================================== */
+      function whoCdcMedianHeight(ageYears, isMale) {
+        const maleCurve = [
+          [4, 103.0], [6, 115.5], [8, 127.5], [10, 138.0], [11, 143.5], [12, 149.5],
+          [13, 156.5], [14, 164.0], [15, 170.5], [16, 174.5], [17, 176.8], [18, 178.0], [20, 178.5]
+        ];
+        const femaleCurve = [
+          [4, 102.0], [6, 114.5], [8, 127.0], [10, 138.0], [11, 144.5], [12, 151.0],
+          [13, 157.0], [14, 161.2], [15, 163.3], [16, 164.4], [17, 165.0], [18, 165.2], [20, 165.3]
+        ];
+        const curve = isMale ? maleCurve : femaleCurve;
+        const clampedAge = clamp(ageYears, curve[0][0], curve[curve.length - 1][0]);
+
+        for (let i = 0; i < curve.length - 1; i++) {
+          const [a0, h0] = curve[i];
+          const [a1, h1] = curve[i + 1];
+          if (clampedAge >= a0 && clampedAge <= a1) {
+            const t = (clampedAge - a0) / Math.max(1e-6, a1 - a0);
+            return h0 + (h1 - h0) * t;
+          }
+        }
+        return curve[curve.length - 1][1];
+      }
+
+      function calculateGrowth() {
+        const sexEl = document.getElementById("growthSex");
+        if (!sexEl) return;
+        const isMale = sexEl.value === "male";
+        const years = clamp(parseFloat(document.getElementById("growthAgeYears")?.value) || 15, 4, 25);
+        const months = clamp(parseFloat(document.getElementById("growthAgeMonths")?.value) || 0, 0, 11);
+        const currentH = clamp(parseFloat(document.getElementById("growthCurrentHeight")?.value) || 165, 85, 230);
+        const fatherH = clamp(parseFloat(document.getElementById("growthFatherHeight")?.value) || 180, 140, 225);
+        const motherH = clamp(parseFloat(document.getElementById("growthMotherHeight")?.value) || 166, 135, 210);
+
+        const exactAge = years + months / 12;
+        const tannerTarget = isMale ? (fatherH + motherH + 13) / 2 : (fatherH + motherH - 13) / 2;
+
+        const adultRef = isMale ? 178.5 : 165.3;
+        const ageRef = whoCdcMedianHeight(exactAge, isMale);
+        const completionRatio = clamp(ageRef / adultRef, 0.55, 1.0);
+        const expectedAtAge = tannerTarget * completionRatio;
+
+        const deltaCm = currentH - expectedAtAge;
+        const closureAge = isMale ? 19.5 : 17.5;
+        const yearsLeft = Math.max(0, closureAge - exactAge);
+
+        let profileLabel = "Стандартный темп";
+        let badgeClasses = "self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-sky-400/15 text-sky-300 border border-sky-400/30";
+        let explanation = "Текущий рост для указанного возраста соответствует ожидаемой возрастной кривой семейного потенциала.";
+        let lateCatchupCm = 0;
+
+        if (exactAge >= closureAge) {
+          profileLabel = "Зоны роста закрыты";
+          badgeClasses = "self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700";
+          explanation = "Возраст соответствует завершению продольного роста костей.";
+        } else if (deltaCm <= -5.0 && exactAge <= (isMale ? 17.8 : 15.8)) {
+          profileLabel = "Late Bloomer — поздний скачок";
+          badgeClasses = "self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-cyan-400/15 text-cyan-300 border border-cyan-400/35";
+          const reserve = clamp(yearsLeft / 4.5, 0.2, 1.0);
+          lateCatchupCm = clamp(Math.abs(deltaCm) * 0.48 * reserve, 1.8, 6.0);
+          explanation = `Текущий рост ниже возрастного ориентира на ${Math.abs(deltaCm).toFixed(1)} см при генетике родителей ${tannerTarget.toFixed(1)} см — выявлены признаки отложенного скачка роста.`;
+        } else if (deltaCm >= 5.0 && exactAge <= (isMale ? 16.5 : 14.5)) {
+          profileLabel = "Ранний скачок";
+          badgeClasses = "self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-400/15 text-amber-300 border border-amber-400/35";
+          lateCatchupCm = -clamp((deltaCm - 5.0) * 0.25, 0.5, 2.5);
+          explanation = `Текущий рост опережает возрастной ориентир на +${deltaCm.toFixed(1)} см — скачок роста начался раньше среднего, дальнейший прирост будет более плавным.`;
+        }
+
+        const remainingFraction = clamp(1 - completionRatio, 0, 0.45);
+        const projectedRaw =
+          exactAge >= closureAge
+            ? currentH
+            : currentH + (tannerTarget - expectedAtAge) * clamp(remainingFraction * 1.45, 0.15, 0.85) + lateCatchupCm;
+
+        const projected = Number(clamp(projectedRaw, currentH, 225).toFixed(1));
+        const remainingCm = Number(Math.max(0, projected - currentH).toFixed(1));
+        const halfSpread = exactAge >= closureAge ? 1.0 : Number((2.2 + yearsLeft * 0.55).toFixed(1));
+        const lowBound = Number(Math.max(currentH, projected - halfSpread).toFixed(1));
+        const highBound = Number(Math.min(228, projected + halfSpread).toFixed(1));
+
+        const badge = document.getElementById("detectedTempoBadge");
+        if (badge) {
+          badge.textContent = `Темп: ${profileLabel}`;
+          badge.className = badgeClasses;
+        }
+
+        const rangeEl = document.getElementById("growthRangeValue");
+        const projEl = document.getElementById("growthProjectedValue");
+        const genEl = document.getElementById("growthGeneticTarget");
+        const remEl = document.getElementById("growthRemainingText");
+        const titleEl = document.getElementById("growthTempoTitle");
+        const descEl = document.getElementById("growthTempoExplanation");
+        const compBarEl = document.getElementById("growthCompletionBar");
+
+        if (rangeEl) rangeEl.textContent = `${lowBound.toFixed(1)} – ${highBound.toFixed(1)} см`;
+        if (projEl) projEl.textContent = `Центральный ориентир: ${projected.toFixed(1)} см`;
+        if (genEl) genEl.textContent = `${(tannerTarget - 4.0).toFixed(1)} – ${(tannerTarget + 4.0).toFixed(1)} см`;
+        if (remEl) {
+          remEl.textContent = exactAge >= closureAge ? "Зоны роста закрыты" : `Ожидаемый прирост: +${remainingCm.toFixed(1)} см`;
+        }
+        if (titleEl) titleEl.textContent = profileLabel;
+        if (descEl) descEl.textContent = explanation;
+        if (compBarEl) {
+          const pct = clamp((currentH / Math.max(120, projected)) * 100, 12, 100);
+          compBarEl.style.width = `${pct.toFixed(1)}%`;
+        }
+      }
+
+      function calculateBmi() {
+        const ageEl = document.getElementById("bmiAge");
+        if (!ageEl) return;
+        const age = clamp(parseFloat(ageEl.value) || 18, 6, 100);
+        const heightCm = clamp(parseFloat(document.getElementById("bmiHeight")?.value) || 178, 100, 230);
+        const weightKg = clamp(parseFloat(document.getElementById("bmiWeight")?.value) || 70, 25, 250);
+
+        const heightM = heightCm / 100;
+        const bmi = Number((weightKg / (heightM * heightM)).toFixed(1));
+
+        const minHealthyBmi = age < 18 ? 17.5 : 18.5;
+        const maxHealthyBmi = age < 18 ? 24.0 : 24.9;
+
+        let category = "Нормальный вес";
+        let note = "Соотношение массы тела и роста находится в здоровом возрастном диапазоне.";
+
+        if (bmi < minHealthyBmi) {
+          category = "Дефицит массы тела";
+          note = "Показатель ниже возрастной нормы для указанного роста.";
+        } else if (bmi > maxHealthyBmi && bmi <= 29.9) {
+          category = "Избыточная масса тела";
+          note = "Показатель выше стандартного здорового коридора ИМТ.";
+        } else if (bmi > 29.9) {
+          category = "Ожирение";
+          note = "Показатель существенно превышает норму для указанного роста.";
+        }
+
+        const minKg = (minHealthyBmi * heightM * heightM).toFixed(1);
+        const maxKg = (maxHealthyBmi * heightM * heightM).toFixed(1);
+
+        const valEl = document.getElementById("bmiValueText");
+        const catEl = document.getElementById("bmiCategoryText");
+        const noteEl = document.getElementById("bmiNoteText");
+        const rangeEl = document.getElementById("bmiHealthyRangeText");
+        const scaleBarEl = document.getElementById("bmiScaleBar");
+
+        if (valEl) valEl.textContent = bmi.toFixed(1);
+        if (catEl) catEl.textContent = category;
+        if (noteEl) noteEl.textContent = note;
+        if (rangeEl) rangeEl.textContent = `${minKg} – ${maxKg} кг`;
+        if (scaleBarEl) {
+          const pct = clamp(((bmi - 14) / 22) * 100, 6, 100);
+          scaleBarEl.style.width = `${pct.toFixed(1)}%`;
+        }
+      }
+
+      /* =====================================================================
+         9. ИЗОЛИРОВАННАЯ ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
+      ====================================================================== */
+      function initApp() {
+        try {
+          const photoInput = document.getElementById("photoInput");
+          if (photoInput) {
+            photoInput.addEventListener("change", async function (e) {
+              const file = e.target && e.target.files && e.target.files[0];
+              if (!file) return;
+              try {
+                setProcessing(true, "Загружаем изображение...");
+                const canvas = await decodeImageFile(file);
+                await runAnalysisFromCanvas(canvas);
+              } catch (err) {
+                setProcessing(false);
+                showToast(err && err.message ? err.message : "Ошибка загрузки файла", "error");
+              } finally {
+                photoInput.value = "";
+              }
+            });
+          }
+        } catch (_) {}
+
+        try {
+          const growthCurrentHeight = document.getElementById("growthCurrentHeight");
+          const growthAgeYears = document.getElementById("growthAgeYears");
+          const growthSex = document.getElementById("growthSex");
+          const bmiHeight = document.getElementById("bmiHeight");
+          const bmiAge = document.getElementById("bmiAge");
+          const bmiSex = document.getElementById("bmiSex");
+
+          growthCurrentHeight?.addEventListener("input", () => {
+            if (bmiHeight && growthCurrentHeight.value) {
+              bmiHeight.value = growthCurrentHeight.value;
+              calculateBmi();
+            }
+          });
+          growthAgeYears?.addEventListener("input", () => {
+            if (bmiAge && growthAgeYears.value) {
+              bmiAge.value = growthAgeYears.value;
+              calculateBmi();
+            }
+          });
+          growthSex?.addEventListener("change", () => {
+            if (bmiSex) {
+              bmiSex.value = growthSex.value;
+              calculateBmi();
+            }
+          });
+
+          ["growthSex", "growthAgeYears", "growthAgeMonths", "growthCurrentHeight", "growthFatherHeight", "growthMotherHeight"].forEach((id) => {
+            document.getElementById(id)?.addEventListener("input", calculateGrowth);
+            document.getElementById(id)?.addEventListener("change", calculateGrowth);
+          });
+
+          ["bmiSex", "bmiAge", "bmiHeight", "bmiWeight"].forEach((id) => {
+            document.getElementById(id)?.addEventListener("input", calculateBmi);
+            document.getElementById(id)?.addEventListener("change", calculateBmi);
+          });
+        } catch (_) {}
+
+        try {
+          syncCanvasResolution();
+          calculateGrowth();
+          calculateBmi();
+          window.addEventListener("resize", syncCanvasResolution);
+          window.addEventListener("beforeunload", stopCameraStream);
+        } catch (_) {}
+
+        // Асинхронная подгрузка MediaPipe FaceMesh без блокировки UI
+        try {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js";
+          s.crossOrigin = "anonymous";
+          s.async = true;
+          s.onload = function () {
+            try {
+              initFaceMesh();
+            } catch (_) {
+              setEngineStatus("Резервный геометрический движок", "warn");
+            }
+          };
+          s.onerror = function () {
+            setEngineStatus("Резервный геометрический движок", "warn");
+          };
+          document.body.appendChild(s);
+        } catch (_) {
+          setEngineStatus("Резервный геометрический движок", "warn");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
